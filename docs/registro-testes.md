@@ -88,4 +88,6 @@ Validação de 01/12/2026: commit `256065d544e0f17222c265f6da51222d52e6b68e`, [G
 
 ## Refinamento da interface e seleção da AST
 
-Acrescentados testes para zoom e centralização ao ampliar, seleção precisa de operadores em expressões encadeadas e manutenção dos vínculos semânticos por ação explícita. Os testes existentes de exemplos foram adaptados ao seletor nativo. A suíte prevista contém 57 testes (33 backend e 24 frontend). Verificar a execução de CI correspondente antes de declarar aprovação; a inspeção visual em navegador real é uma validação distinta.
+Acrescentados testes para zoom e centralização ao ampliar, seleção precisa de operadores em expressões encadeadas e manutenção dos vínculos semânticos por ação explícita. Os testes existentes de exemplos foram adaptados ao seletor nativo. A suíte contém 57 testes (33 backend e 24 frontend). A inspeção visual em navegador real é uma validação distinta.
+
+Validação de 01/12/2026: commit `8f344bab2f866906505d806146c5652e9eb40738`, [GitHub Actions nº 58](https://github.com/Perezz21/Software-Edu-Compiladores/actions/runs/46716144707), conclusão **success**. Backend 33/33; frontend 24/24 (13 App, 7 AstGraph, 4 MiniGame); TypeScript, build e integração HTTP/Docker aprovados. Os testes de centralização verificam a geometria calculada e a escala em DOM simulado; não substituem inspeção visual em navegador real.

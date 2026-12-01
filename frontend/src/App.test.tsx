@@ -29,7 +29,9 @@ describe("App", () => {
   it("apresenta os elementos principais da tela", () => {
     render(<App />);
     expect(screen.getByRole("heading", { name: "Laboratório de Compiladores" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Declaração de variável/i })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Exemplos de código" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Declaração de variável" })).toBeInTheDocument();
+    expect(screen.queryByText(/C · ETAPA 05/i)).not.toBeInTheDocument();
     expect(screen.getByLabelText("Editor de código-fonte em C")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Analisar código" })).toBeInTheDocument();
   });
@@ -37,7 +39,7 @@ describe("App", () => {
   it("carrega exemplo no editor", async () => {
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole("button", { name: /Operação aritmética/i }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Exemplos de código" }), "operacao");
     expect(screen.getByLabelText("Editor de código-fonte em C")).toHaveValue("int resultado = 10 + 5 * 2;");
   });
 
@@ -61,7 +63,7 @@ describe("App", () => {
     expect(within(screen.getByRole("table")).getByText("palavra reservada")).toBeInTheDocument();
     expect(within(screen.getByRole("table")).getByText("identificador")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Árvore sintática abstrata (AST)" })).toBeInTheDocument();
-    expect(screen.getByText("declaracao variavel")).toBeInTheDocument();
+    expect(screen.getByText("Declaração",{selector:".graph-node strong"})).toBeInTheDocument();
   });
 
   it("exibe erros léxicos e informa que o parser não foi executado", async () => {
@@ -146,6 +148,16 @@ describe("visualização semântica", () => {
     expect(container.querySelectorAll(".map-token.linked")).toHaveLength(2);
     expect(container.querySelectorAll(".node-link.linked")).toHaveLength(2);
     expect(container.querySelectorAll(".token-chip.linked")).toHaveLength(2);
+    // Um clique na atribuição deve selecionar apenas a ocorrência da linha/coluna do nó.
+    fireEvent.click(screen.getByRole("button",{name:/Atribuição · x =/}));
+    expect(editor.selectionStart).toBe(7);
+    expect(editor.selectionEnd).toBe(8);
+    expect(container.querySelectorAll(".map-token.linked")).toHaveLength(1);
+    expect(container.querySelectorAll(".node-link.linked")).toHaveLength(1);
+    expect(container.querySelectorAll(".token-chip.linked")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button",{name:"Ver todos os usos de x"}));
+    expect(container.querySelectorAll(".map-token.linked")).toHaveLength(2);
+    expect(container.querySelectorAll(".node-link.linked")).toHaveLength(2);
     fireEvent.change(editor,{target:{value:"int y;"}});
     expect(screen.queryByRole("heading",{name:"Tabela de símbolos"})).not.toBeInTheDocument();
   });
@@ -179,5 +191,30 @@ describe("navegação para o minigame",()=>{
     fireEvent.click(screen.getByRole("button",{name:"Caça ao Símbolo · Desafios"}));
     expect(screen.getByText("Resposta correta!")).toBeVisible();
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow","1");
+  });
+});
+
+describe("seleção precisa de operações",()=>{
+  it("seleciona apenas o operador de cada nó, mesmo com expressões de mesma posição inicial",async()=>{
+    const codigo="int x = 1 + 2 + 3;";
+    const no=(tipo:string,coluna:number,colunaFinal:number,atributos:Record<string,string|number>,filhos:unknown[]=[])=>({tipo,linha:1,coluna,linhaFinal:1,colunaFinal,atributos,filhos});
+    const a=no("LITERAL_INTEIRO",9,9,{valor:1}),b=no("LITERAL_INTEIRO",13,13,{valor:2}),c=no("LITERAL_INTEIRO",17,17,{valor:3});
+    const inner=no("ADICAO",9,13,{operador:"+"},[a,b]),outer=no("ADICAO",9,17,{operador:"+"},[inner,c]);
+    const ast=no("PROGRAMA",1,18,{},[no("DECLARACAO_VARIAVEL",1,18,{nome:"x",tipoDado:"int"},[outer])]);
+    const tokens=[["int",1],["x",5],["=",7],["1",9],["+",11],["2",13],["+",15],["3",17],[";",18]].map(([lexema,coluna])=>({lexema,coluna,linha:1,tipo:lexema==="x"?"IDENTIFICADOR":"OPERADOR"}));
+    vi.stubGlobal("fetch",vi.fn().mockResolvedValue({json:async()=>({...respostaSucesso,tokens,sintatico:{sucesso:true,executada:true,erros:[],ast}})}));
+    const {container}=render(<App/>);
+    const editor=screen.getByLabelText("Editor de código-fonte em C") as HTMLTextAreaElement;
+    fireEvent.change(editor,{target:{value:codigo}});fireEvent.click(screen.getByRole("button",{name:"Analisar código"}));
+    const additions=await screen.findAllByRole("button",{name:/^Adição ·/});
+    fireEvent.click(additions[0]);
+    expect(editor.selectionStart).toBe(14);
+    expect(editor.selectionEnd).toBe(15);
+    expect(container.querySelectorAll(".graph-node.linked")).toHaveLength(1);
+    expect(container.querySelectorAll(".map-token.linked")).toHaveLength(1);
+    fireEvent.click(additions[1]);
+    expect(editor.selectionStart).toBe(10);
+    expect(editor.selectionEnd).toBe(11);
+    expect(container.querySelectorAll(".graph-node.linked")).toHaveLength(1);
   });
 });

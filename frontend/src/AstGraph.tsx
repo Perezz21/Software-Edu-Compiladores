@@ -1,8 +1,36 @@
-import { useMemo, useRef, useState, useEffect, type PointerEvent } from "react";
+import { useMemo, useRef, useState, useEffect, useLayoutEffect, type PointerEvent } from "react";
 import type { NoAST, Ref, Selecao, Simbolo } from "./App";
 
-const W=184,H=76,GAP=24,STEP=132,PAD=28;
-const label=(t:string)=>t.toLowerCase().split("_").join(" ");
+const W=184,H=76,GAP=34,STEP=140,PAD=32;
+const labels:Record<string,string>={
+  PROGRAMA:"Programa",DECLARACAO_VARIAVEL:"Declaração",ATRIBUICAO:"Atribuição",BLOCO:"Bloco",
+  CONDICIONAL:"Condicional",REPETICAO_WHILE:"Repetição",RETORNO:"Retorno",IDENTIFICADOR:"Identificador",
+  LITERAL_INTEIRO:"Literal inteiro",ADICAO:"Adição",SUBTRACAO:"Subtração",MULTIPLICACAO:"Multiplicação",
+  DIVISAO:"Divisão",COMPARACAO:"Comparação",OPERACAO_LOGICA:"Operação lógica",
+  NEGACAO_LOGICA:"Negação lógica",NEGACAO_ARITMETICA:"Negação aritmética"
+};
+const label=(t:string)=>labels[t]??t.toLowerCase().split("_").join(" ");
+const rawLabel=(t:string)=>t.toLowerCase().split("_").join(" ");
+const prettyAttr:Record<string,string>={nome:"Nome",tipoDado:"Tipo de dado",operador:"Operador",valor:"Valor",possuiSenao:"Possui else"};
+function nodeContent(n:NoAST){
+  const a=n.atributos;
+  if(n.tipo==="DECLARACAO_VARIAVEL")return String(a.tipoDado??"int")+" "+String(a.nome??"");
+  if(n.tipo==="ATRIBUICAO")return String(a.nome??"")+" =";
+  if(n.tipo==="IDENTIFICADOR")return String(a.nome??"");
+  if(n.tipo==="LITERAL_INTEIRO")return a.valor===undefined?"Inteiro":String(a.valor);
+  if(typeof a.operador==="string")return a.operador;
+  if(n.tipo==="CONDICIONAL")return a.possuiSenao?"if / else":"if";
+  if(n.tipo==="REPETICAO_WHILE")return "while";
+  if(n.tipo==="RETORNO")return "return";
+  if(n.tipo==="BLOCO")return "{ … }";
+  return n.filhos.length+" "+(n.filhos.length===1?"elemento":"elementos");
+}
+export function fitTreeZoom(width:number,height:number,treeWidth:number,treeHeight:number) {
+  return Math.max(.15,Math.min(2,Math.floor(Math.min((width-24)/treeWidth,(height-24)/treeHeight)*100)/100));
+}
+export function centeredScroll(viewWidth:number,viewHeight:number,treeWidth:number,treeHeight:number,zoom:number){
+  return {left:Math.max(0,(treeWidth*zoom-viewWidth)/2),top:Math.max(0,(treeHeight*zoom-viewHeight)/2)};
+}
 const definitions:Record<string,string>={
   PROGRAMA:"Raiz da árvore: reúne declarações e comandos na ordem em que aparecem.",
   DECLARACAO_VARIAVEL:"Introduz uma variável no escopo atual. O filho, quando presente, é seu inicializador.",
@@ -59,13 +87,15 @@ function category(n:NoAST) {
   if(["IDENTIFICADOR","LITERAL_INTEIRO"].includes(n.tipo))return "value";
   return "expression";
 }
-export default function AstGraph({root,refs,symbols,selection,onSelect}:{root:NoAST;refs:Ref[];symbols:Simbolo[];selection:Selecao|null;onSelect:(node:NoAST,ref?:Ref)=>void}) {
+export default function AstGraph({root,refs,symbols,selection,onSelect,onSymbolSelect}:{root:NoAST;refs:Ref[];symbols:Simbolo[];selection:Selecao|null;onSelect:(node:NoAST,ref?:Ref)=>void;onSymbolSelect?:(symbol:Simbolo)=>void}) {
   const [collapsed,setCollapsed]=useState<Set<string>>(new Set());
   const [zoom,setZoom]=useState(0.85);
   const [expanded,setExpanded]=useState(false);
   const [chosen,setChosen]=useState<string|null>(null);
   const viewport=useRef<HTMLDivElement>(null);
   const expandButton=useRef<HTMLButtonElement>(null);
+  const normalZoom=useRef(.85);
+  const wasExpanded=useRef(false);
   const pan=useRef<{id:number;x:number;y:number;left:number;top:number}|null>(null);
   const layout=useMemo(()=>layoutAST(root,collapsed),[root,collapsed]);
   const byId=new Map(layout.nodes.map(n=>[n.id,n]));
@@ -73,7 +103,7 @@ export default function AstGraph({root,refs,symbols,selection,onSelect}:{root:No
   const refOf=(n:NoAST)=>refMap.get(key(n));
   const exact=(n:NoAST)=>Boolean(selection&&n.tipo===selection.noTipo&&n.linha===selection.noLinha&&n.coluna===selection.noColuna&&
     (selection.noLinhaFinal===undefined||(n.linhaFinal===selection.noLinhaFinal&&n.colunaFinal===selection.noColunaFinal)));
-  const match=(n:NoAST)=>Boolean(selection&&((refOf(n)?.simboloId&&refOf(n)?.simboloId===selection.simboloId)||exact(n)));
+  const match=(n:NoAST)=>Boolean(selection&&(selection.modo==="simbolo"?(refOf(n)?.simboloId&&refOf(n)?.simboloId===selection.simboloId):exact(n)));
   const picked=layout.nodes.find(n=>n.id===chosen&&exact(n.node))??layout.nodes.find(n=>exact(n.node))??layout.nodes.find(n=>match(n.node));
   const linkedRef=picked?refOf(picked.node):undefined;
   const linkedSymbol=symbols.find(s=>s.id===linkedRef?.simboloId);
@@ -85,10 +115,25 @@ export default function AstGraph({root,refs,symbols,selection,onSelect}:{root:No
     return ()=>document.removeEventListener("keydown",close);
   },[expanded]);
   function changeZoom(z:number){setZoom(Math.max(.15,Math.min(2,Math.round(z*100)/100)));}
-  function fit(){
+  function center(z:number){
     const el=viewport.current;if(!el)return;
-    changeZoom(Math.min(1,(el.clientWidth-16)/layout.width,(el.clientHeight-16)/layout.height));
-    el.scrollLeft=0;el.scrollTop=0;
+    const target=centeredScroll(el.clientWidth,el.clientHeight,layout.width,layout.height,z);
+    el.scrollLeft=target.left;el.scrollTop=target.top;
+  }
+  function fit(){
+    const el=viewport.current;if(!el||!el.clientWidth||!el.clientHeight)return;
+    const next=fitTreeZoom(el.clientWidth,el.clientHeight,layout.width,layout.height);
+    changeZoom(next);if(next===zoom)center(next);
+  }
+  // useLayoutEffect mede a área ampliada depois da mudança de layout, antes de pintar.
+  useLayoutEffect(()=>{
+    if(expanded){wasExpanded.current=true;fit();}
+    else if(wasExpanded.current){wasExpanded.current=false;changeZoom(normalZoom.current);}
+  },[expanded]);
+  useLayoutEffect(()=>{center(zoom);},[zoom,expanded,layout.width,layout.height]);
+  function toggleExpanded(){
+    if(!expanded)normalZoom.current=zoom;
+    setExpanded(v=>!v);
   }
   function select(item:LayoutNode){
     setChosen(item.id);onSelect(item.node,refOf(item.node));
@@ -103,7 +148,7 @@ export default function AstGraph({root,refs,symbols,selection,onSelect}:{root:No
     e.currentTarget.scrollLeft=p.left+p.x-e.clientX;e.currentTarget.scrollTop=p.top+p.y-e.clientY;
   }
   function stopPan(e:PointerEvent<HTMLDivElement>){if(pan.current?.id===e.pointerId)pan.current=null;}
-  return <div className={"ast-explorer"+(expanded?" ast-expanded":"")} aria-label="Explorador da AST">
+  return <div className={"ast-explorer"+(expanded?" ast-expanded":"")} aria-label="Explorador da AST" role={expanded?"dialog":undefined} aria-modal={expanded||undefined}>
     <div className="ast-toolbar">
       <div className="ast-tools" aria-label="Controles de zoom">
         <button type="button" aria-label="Diminuir zoom" onClick={()=>changeZoom(zoom-.15)} disabled={zoom<=.15}>−</button>
@@ -114,13 +159,13 @@ export default function AstGraph({root,refs,symbols,selection,onSelect}:{root:No
       </div>
       <div className="ast-tools">
         <button type="button" onClick={()=>setCollapsed(new Set())}>Expandir nós</button>
-        <button ref={expandButton} type="button" aria-pressed={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"Fechar tela ampliada":"Ampliar árvore"}</button>
+        <button ref={expandButton} type="button" aria-pressed={expanded} onClick={toggleExpanded}>{expanded?"Fechar tela ampliada":"Ampliar árvore"}</button>
       </div>
     </div>
     <div className="ast-legend"><span className="legend-group">Estrutura</span><span className="legend-statement">Comando</span><span className="legend-expression">Operação</span><span className="legend-value">Valor / nome</span></div>
     <div className="ast-viewport" ref={viewport} tabIndex={0} aria-label="Diagrama da AST; use a rolagem para navegar" onPointerDown={startPan} onPointerMove={movePan} onPointerUp={stopPan} onPointerCancel={stopPan} onLostPointerCapture={stopPan}>
       <div className="ast-size" style={{width:layout.width*zoom,height:layout.height*zoom}}>
-        <div className="ast-canvas" style={{width:layout.width,height:layout.height,transform:"scale("+zoom+")"}}>
+        <div className="ast-canvas" style={{width:layout.width,height:layout.height,transform:"translate(-50%, -50%) scale("+zoom+")"}}>
           <svg className="ast-edges" width={layout.width} height={layout.height} aria-hidden="true">{layout.nodes.map(n=>{
             const p=n.parent?byId.get(n.parent):undefined;if(!p)return null;
             const x1=p.x+W/2,y1=p.y+H,x2=n.x+W/2,y2=n.y,mid=(y1+y2)/2;
@@ -128,27 +173,26 @@ export default function AstGraph({root,refs,symbols,selection,onSelect}:{root:No
           })}</svg>
           {layout.nodes.map(item=>{
             const n=item.node,r=refOf(n),active=match(n);
-            const detail=Object.entries(n.atributos).map(([k,v])=>k+": "+String(v)).join(" · ");
+            const detail=nodeContent(n);
             return <div key={item.id} className={"ast-block ast-"+category(n)} style={{left:item.x,top:item.y,width:W,height:H}}>
-              <button type="button" className={"node-link graph-node "+(r?tone(r.simboloId):"")+(active?" linked":"")} onClick={()=>select(item)} aria-pressed={active} title={detail||label(n.tipo)}>
-                <span className="graph-role">{item.role}</span><strong>{label(n.tipo)}</strong><span className="graph-attrs">{detail||"L"+n.linha+":C"+n.coluna}</span>
-                {r?.simboloId&&<span className="graph-symbol">{r.simboloId}</span>}
+              <button type="button" className={"node-link graph-node "+(r?tone(r.simboloId):"")+(active?" linked":"")} onClick={()=>select(item)} aria-pressed={active} title={label(n.tipo)+" · "+detail} aria-label={label(n.tipo)+" · "+detail+" · "+item.role}>
+                <span className="graph-role">{item.role}</span><strong>{label(n.tipo)}</strong><span className="graph-attrs">{detail}</span>
               </button>
-              {n.filhos.length>0&&<button type="button" className="ast-collapse" aria-label={(collapsed.has(item.id)?"Expandir ":"Recolher ")+label(n.tipo)+" "+item.id} aria-expanded={!collapsed.has(item.id)} onClick={()=>toggle(item.id)}>{collapsed.has(item.id)?"+ "+n.filhos.length:"−"}</button>}
+              {n.filhos.length>0&&<button type="button" className="ast-collapse" aria-label={(collapsed.has(item.id)?"Expandir ":"Recolher ")+rawLabel(n.tipo)+" "+item.id} aria-expanded={!collapsed.has(item.id)} onClick={()=>toggle(item.id)}>{collapsed.has(item.id)?"+ "+n.filhos.length:"−"}</button>}
             </div>;
           })}
         </div>
       </div>
     </div>
-    <p className="ast-help-text">{layout.nodes.length} nós visíveis · Arraste o fundo ou role para navegar. Clique em um bloco para inspecionar; use +/− para recolher ramos.</p>
+    <p className="ast-help-text">{layout.nodes.length} nós visíveis · Arraste o fundo ou role para navegar. Clique em um bloco para inspecionar somente esse nó; use +/− para recolher ramos.</p>
     <div className="ast-inspector" aria-live="polite">
       <h4>Informações do nó</h4>
       {picked?<><strong className="inspector-type">{label(picked.node.tipo)}</strong><p>{definitions[picked.node.tipo]??"Construção da gramática do laboratório."}</p>
         <dl><div><dt>Posição inicial</dt><dd>L{picked.node.linha}:C{picked.node.coluna}</dd></div><div><dt>Posição final</dt><dd>L{picked.node.linhaFinal}:C{picked.node.colunaFinal}</dd></div><div><dt>Filhos</dt><dd>{picked.node.filhos.length}</dd></div><div><dt>Papel</dt><dd>{picked.role}</dd></div>
-          {Object.entries(picked.node.atributos).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{String(v)}</dd></div>)}
+          {Object.entries(picked.node.atributos).map(([k,v])=><div key={k}><dt>{prettyAttr[k]??k}</dt><dd>{typeof v==="boolean"?(v?"Sim":"Não"):String(v)}</dd></div>)}
           {linkedRef&&<div><dt>Vínculo semântico</dt><dd>{linkedRef.simboloId??"Não resolvido"} · {linkedRef.papel}</dd></div>}
           {linkedSymbol&&<div><dt>Declaração / escopo</dt><dd>L{linkedSymbol.linha}:C{linkedSymbol.coluna} · {linkedSymbol.escopo}</dd></div>}
-        </dl></>:<p>Selecione um bloco, token ou símbolo para examinar sua função, atributos e localização.</p>}
+        </dl>{linkedSymbol&&onSymbolSelect&&<button className="ast-related-button" type="button" onClick={()=>onSymbolSelect(linkedSymbol)}>Ver todos os usos de {linkedSymbol.nome}</button>}</>:<p>Selecione um bloco para ver sua função e detalhes. Para relacionar todas as ocorrências, selecione um símbolo na tabela.</p>}
     </div>
   </div>;
 }

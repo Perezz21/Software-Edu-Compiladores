@@ -1,6 +1,6 @@
 import {describe,expect,it,vi} from "vitest";
 import {render,screen,fireEvent,within} from "@testing-library/react";
-import AstGraph,{layoutAST} from "./AstGraph";
+import AstGraph,{layoutAST,fitTreeZoom,centeredScroll} from "./AstGraph";
 import type {NoAST,Selecao} from "./App";
 import {useState} from "react";
 const leaf=(tipo:string,coluna:number):NoAST=>({tipo,linha:1,coluna,linhaFinal:1,colunaFinal:coluna,atributos:{},filhos:[]});
@@ -39,10 +39,10 @@ describe("explorador da AST",()=>{
     const onSelect=vi.fn();
     function Harness(){const [s,setS]=useState<Selecao|null>(null);return <AstGraph root={root} refs={[]} symbols={[]} selection={s} onSelect={n=>{onSelect(n);setS({inicio:0,fim:1,titulo:n.tipo,noTipo:n.tipo,noLinha:n.linha,noColuna:n.coluna});}}/>;}
     const {container}=render(<Harness/>);
-    fireEvent.click(screen.getByRole("button",{name:/inicializador adicao/i}));
+    fireEvent.click(screen.getByRole("button",{name:/^Adição ·.*inicializador/i}));
     expect(onSelect).toHaveBeenCalledWith(root.filhos[0].filhos[0]);
     const inspector=within(container.querySelector(".ast-inspector") as HTMLElement);
-    expect(inspector.getByText("adicao")).toBeInTheDocument();
+    expect(inspector.getByText("Adição")).toBeInTheDocument();
     expect(inspector.getByText(/Soma dois operandos/)).toBeInTheDocument();
   });
   it("abre e fecha a visualização ampliada pelo teclado",()=>{
@@ -51,5 +51,26 @@ describe("explorador da AST",()=>{
     expect(container.querySelector(".ast-expanded")).not.toBeNull();
     fireEvent.keyDown(document,{key:"Escape"});
     expect(container.querySelector(".ast-expanded")).toBeNull();
+  });
+});
+
+describe("centralização da árvore",()=>{
+  it("calcula zoom de ajuste com folga e centraliza a área excedente",()=>{
+    expect(fitTreeZoom(1000,800,500,400)).toBe(1.94);
+    expect(fitTreeZoom(100,100,1000,1000)).toBe(.15);
+    expect(centeredScroll(1000,800,500,400,1)).toEqual({left:0,top:0});
+    expect(centeredScroll(400,300,600,500,1)).toEqual({left:100,top:100});
+  });
+  it("ajusta automaticamente na abertura ampliada e restaura o zoom anterior",()=>{
+    const {container}=render(<AstGraph root={root} refs={[]} symbols={[]} selection={null} onSelect={vi.fn()}/>);
+    const vp=container.querySelector(".ast-viewport") as HTMLDivElement;
+    Object.defineProperty(vp,"clientWidth",{configurable:true,value:1400});
+    Object.defineProperty(vp,"clientHeight",{configurable:true,value:900});
+    const l=layoutAST(root);
+    fireEvent.click(screen.getByRole("button",{name:"Ampliar árvore"}));
+    expect(screen.getByLabelText("Zoom da árvore")).toHaveTextContent(Math.round(fitTreeZoom(1400,900,l.width,l.height)*100)+"%");
+    expect((container.querySelector(".ast-canvas") as HTMLElement).style.transform).toContain("translate(-50%, -50%)");
+    fireEvent.click(screen.getByRole("button",{name:"Fechar tela ampliada"}));
+    expect(screen.getByLabelText("Zoom da árvore")).toHaveTextContent("85%");
   });
 });

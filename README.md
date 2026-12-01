@@ -280,3 +280,5 @@ curl -X POST http://localhost:3000/api/analisar \
 - O parser reporta o primeiro erro sintático e não realiza recuperação para continuar a análise.
 - A semântica cobre declaração anterior, redeclaração, escopos e resolução dos tipos do domínio int; não inclui análise de fluxo de inicialização nem funções.
 - A AST isolada representa a sintaxe; a tabela de símbolos e os diagnósticos da Etapa 5 representam a análise semântica. A Etapa 6 poderá ampliar a representação e a experiência didática.
+
+**Ajustes da interface:** os exemplos agora ficam em um seletor dentro do editor; os painéis de código e resultados ocupam duas colunas e a AST tem uma área própria. A tela ampliada ajusta e centraliza a árvore automaticamente. Selecionar um nó destaca apenas sua ocorrência representativa; os vínculos completos de um símbolo são acessados pela tabela ou pelo botão específico no inspetor.

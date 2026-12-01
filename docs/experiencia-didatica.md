@@ -2,9 +2,13 @@
 
 ## Árvore visual
 
-O frontend utiliza React, CSS e SVG, sem nova dependência. A AST retornada pelo parser não é alterada. O layout é obtido por percurso recursivo: folhas recebem posições horizontais distintas e cada pai é centralizado entre seus filhos visíveis. Conexões ortogonais indicam a relação pai-filho; as categorias e o papel dos filhos são rotulados. Um conjunto de IDs de caminho representa ramos recolhidos. O zoom aplica escala ao diagrama mantendo área rolável; controles permitem 15–200%, ajuste, reset para 100%, arraste por mouse, rolagem por toque/teclado e modo ampliado (Escape para fechar).
+O frontend utiliza React, CSS e SVG, sem nova dependência. A AST retornada pelo parser não é alterada. O layout é obtido por percurso recursivo: folhas recebem posições horizontais distintas e cada pai é centralizado entre seus filhos visíveis. Conexões ortogonais indicam a relação pai-filho; as categorias e o papel dos filhos são rotulados. Um conjunto de IDs de caminho representa ramos recolhidos. O zoom aplica escala ao diagrama mantendo área rolável; controles permitem 15–200%, ajuste, reset para 100%, arraste por mouse, rolagem por toque/teclado e modo de tela inteira (Escape para fechar). Ao abrir, a escala é calculada a partir do espaço disponível e a árvore é centralizada; fechar restaura a escala anterior. A área de inspeção fica separada do diagrama.
 
-O clique no nó apresenta descrição didática, atributos, posição inicial/final, quantidade de filhos, papel na árvore, símbolo e escopo quando disponíveis. O vínculo por ID é resolvido pelo backend e preserva a diferenciação de homônimos. Cores são complementadas por rótulos e identificadores. As linhas representam a estrutura sintática, não fluxo de execução. Para árvores grandes, ajuste e recolha ramos; ajuste integral pode exigir zoom inferior ao mínimo permitido.
+O clique no nó apresenta descrição didática, atributos, posição inicial/final, quantidade de filhos, papel na árvore, símbolo e escopo quando disponíveis. Os blocos apresentam apenas título em português, conteúdo essencial e papel na árvore. O clique seleciona um único nó e, quando disponível, seu token representativo (operador, nome, palavra reservada ou literal); o nó Programa não seleciona todo o código. Para destacar todas as referências a um símbolo, use a tabela ou o botão Ver todos os usos no inspetor. O vínculo por ID é resolvido pelo backend e preserva a diferenciação de homônimos. Cores são complementadas por rótulos e identificadores. As linhas representam a estrutura sintática, não fluxo de execução. Para árvores grandes, ajuste e recolha ramos; ajuste integral pode exigir zoom inferior ao mínimo permitido.
+
+## Organização da área de trabalho
+
+Os nove exemplos são oferecidos em um seletor compacto integrado ao editor. Editor e resultados ocupam duas colunas em telas largas e uma coluna em telas estreitas. O explorador da AST ocupa a largura disponível em uma seção independente.
 
 ## Minigame Caça ao Símbolo
 

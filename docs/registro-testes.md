@@ -85,3 +85,7 @@ Total: 44/44 testes automatizados de Vitest aprovados, além do smoke test HTTP/
 Acrescentados 5 testes do explorador da AST, 4 testes do minigame/banco e 1 teste de navegação no App. A suíte passou a 54 testes (33 backend e 21 frontend). A inspeção visual manual e a avaliação com participantes continuam separadas.
 
 Validação de 01/12/2026: commit `256065d544e0f17222c265f6da51222d52e6b68e`, [GitHub Actions nº 56](https://github.com/Perezz21/Software-Edu-Compiladores/actions/runs/46711947015), conclusão **success**. Backend: 33/33; frontend: 21/21 (12 App, 5 AstGraph, 4 MiniGame). TypeScript, build e integração Docker aprovados. O smoke test confirma a API e a disponibilidade da página; os testes de componentes executam em ambiente simulado. Nenhuma avaliação por pares ou inspeção visual em navegador real foi realizada nesta rodada.
+
+## Refinamento da interface e seleção da AST
+
+Acrescentados testes para zoom e centralização ao ampliar, seleção precisa de operadores em expressões encadeadas e manutenção dos vínculos semânticos por ação explícita. Os testes existentes de exemplos foram adaptados ao seletor nativo. A suíte prevista contém 57 testes (33 backend e 24 frontend). Verificar a execução de CI correspondente antes de declarar aprovação; a inspeção visual em navegador real é uma validação distinta.

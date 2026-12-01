@@ -58,6 +58,24 @@ Não há registro de coleta de respostas ou avaliação com participantes nesta 
 
 ## Etapa 5 — Análise semântica e interface visual
 
-A versão anterior de referência tinha 30 testes aprovados no CI nº 52. A nova suíte acrescenta 9 testes unitários de semântica, 2 testes de endpoint e 3 testes de interface, além de reforçar asserções existentes. Total planejado: 44 testes (33 backend, 11 frontend). O workflow usa npm ci e inclui integração Docker com scripts/verificar-etapa5.mjs. Resultados da nova execução devem ser conferidos no GitHub Actions, sem confundir teste planejado com teste executado.
+A versão anterior de referência tinha 30 testes aprovados no CI nº 52. A nova suíte acrescenta 9 testes unitários de semântica, 2 testes de endpoint e 3 testes de interface, além de reforçar asserções existentes. Total executado: 44 testes (33 backend, 11 frontend). O workflow usa npm ci e inclui integração Docker com scripts/verificar-etapa5.mjs.
 
 A avaliação em navegador com participantes permanece uma atividade independente, a registrar após execução. Não há dados de avaliação por pares nesta etapa do repositório.
+
+### Evidência da validação automatizada em 01/12/2026
+
+Commit de implementação: `db457d835cc167e8a3b8c67c7f094876755ecd30`. [GitHub Actions — execução 54](https://github.com/Perezz21/Software-Edu-Compiladores/actions/runs/46707970636): conclusão **success**, três jobs aprovados. Logs conferidos.
+
+| Verificação | Comando / evidência | Resultado |
+| --- | --- | --- |
+| Scanner | npm test | 6/6 aprovados |
+| Parser | npm test | 11/11 aprovados |
+| Análise semântica | npm test | 9/9 aprovados |
+| API | npm test | 7/7 aprovados |
+| Interface | npm test | 11/11 aprovados |
+| TypeScript backend | npx tsc --noEmit | Aprovado |
+| Frontend | npm run build | Aprovado |
+| Docker | docker compose up -d --build --wait | Aprovado; serviços saudáveis |
+| Integração HTTP | node scripts/verificar-etapa5.mjs | S01, S02, S04, S05, S10, S11, S12 aprovados; página frontend servida |
+
+Total: 44/44 testes automatizados de Vitest aprovados, além do smoke test HTTP/Docker. Os testes de interface utilizam respostas simuladas; a integração Docker usa a API real e verifica a disponibilidade da página. A inspeção visual em navegador real, a avaliação por pares e a hospedagem pública não foram executadas nesta validação. Nenhuma falha foi registrada nessa execução.

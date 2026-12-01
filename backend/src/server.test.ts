@@ -10,6 +10,7 @@ describe("POST /api/analisar", () => {
     expect(response.status).toBe(200);
     expect(response.body.sucesso).toBe(true);
     expect(response.body.erros).toEqual([]);
+    expect(response.body.semantico).toMatchObject({ executada: true, sucesso: true, tabelaSimbolos: [{ nome: "numero", tipo: "int", linha: 1, coluna: 5 }], erros: [] });
     expect(response.body.sintatico).toMatchObject({
       sucesso: true, executada: true, erros: [],
       ast: { tipo: "PROGRAMA", filhos: [{ tipo: "DECLARACAO_VARIAVEL" }] }
@@ -19,6 +20,7 @@ describe("POST /api/analisar", () => {
   it("retorna erro sintático localizado para código malformado", async () => {
     const response = await request(app).post("/api/analisar").send({ codigo: "int numero = 10" });
     expect(response.status).toBe(422);
+    expect(response.body.semantico).toMatchObject({ executada: false, erros: [], tabelaSimbolos: [] });
     expect(response.body.sintatico).toMatchObject({
       sucesso: false, executada: true, ast: null,
       erros: [expect.objectContaining({ tipo: "ERRO_SINTATICO", esperado: [";"] })]
@@ -29,6 +31,7 @@ describe("POST /api/analisar", () => {
     const response = await request(app).post("/api/analisar").send({ codigo: "int @numero = 10;" });
     expect(response.status).toBe(422);
     expect(response.body.erros).toHaveLength(1);
+    expect(response.body.semantico.executada).toBe(false);
     expect(response.body.sintatico).toEqual({
       sucesso: false, executada: false, ast: null, erros: []
     });
@@ -45,5 +48,26 @@ describe("POST /api/analisar", () => {
     const response = await request(app).get("/api/hello");
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ message: "Hello, World!" });
+  });
+});
+
+describe("contrato semântico", () => {
+  it("mantém tokens e AST quando há erro semântico", async () => {
+    const r = await request(app).post("/api/analisar").send({ codigo: "int x = 10; total = x + 5;" });
+    expect(r.status).toBe(422);
+    expect(r.body).toMatchObject({ sucesso: false, erros: [], lexico: { sucesso: true },
+      sintatico: { sucesso: true, ast: { tipo: "PROGRAMA" } },
+      semantico: { executada: true, sucesso: false, tabelaSimbolos: [{ nome: "x" }],
+        erros: [{ regra: "IDENTIFICADOR_NAO_DECLARADO", linha: 1, coluna: 13 }] } });
+  });
+  it("recusa entradas acima do limite sem interromper o serviço", async () => {
+    const grande = await request(app).post("/api/analisar").send({ codigo: "x".repeat(4001) });
+    expect(grande.status).toBe(400);
+    expect(grande.body.semantico).toBeNull();
+    const muitos = await request(app).post("/api/analisar").send({ codigo: "int x; ".repeat(201) });
+    expect(muitos.status).toBe(400);
+    const profundo = await request(app).post("/api/analisar").send({ codigo: "int x = " + "(".repeat(49) + "1" + ")".repeat(49) + ";" });
+    expect(profundo.status).toBe(400);
+    expect((await request(app).get("/api/hello")).status).toBe(200);
   });
 });

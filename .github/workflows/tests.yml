@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: 20
       - name: Instalar dependências
-        run: npm install
+        run: npm ci
       - name: Executar testes
         run: npm test
       - name: Gerar build
@@ -41,8 +41,30 @@ jobs:
         with:
           node-version: 20
       - name: Instalar dependências
-        run: npm install
+        run: npm ci
       - name: Executar testes
         run: npm test
       - name: Verificar TypeScript
         run: npx tsc --noEmit
+
+  integracao:
+    name: Integração Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Obter código
+        uses: actions/checkout@v4
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Construir e iniciar serviços
+        run: docker compose up -d --build --wait
+      - name: Validar serviços e análise semântica
+        run: node scripts/verificar-etapa5.mjs
+      - name: Logs da integração
+        if: always()
+        run: docker compose logs --no-color
+      - name: Encerrar serviços
+        if: always()
+        run: docker compose down

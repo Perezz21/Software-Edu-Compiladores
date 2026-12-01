@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -58,8 +58,8 @@ describe("App", () => {
       "http://localhost:3000/api/analisar", expect.objectContaining({ method: "POST" })
     ));
     expect(await screen.findByText("Tokens identificados")).toBeInTheDocument();
-    expect(screen.getByText("palavra reservada")).toBeInTheDocument();
-    expect(screen.getByText("identificador")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByText("palavra reservada")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByText("identificador")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Árvore sintática abstrata (AST)" })).toBeInTheDocument();
     expect(screen.getByText("declaracao variavel")).toBeInTheDocument();
   });
@@ -115,5 +115,55 @@ describe("App", () => {
     expect(lines).toHaveLength(2);
     expect(lines[0]).toHaveTextContent("1");
     expect(lines[1]).toHaveTextContent("2");
+  });
+});
+
+describe("visualização semântica", () => {
+  it("relaciona símbolo, uso, AST e seleção do código", async () => {
+    const codigo = "int x; x = 1;";
+    const resposta = {
+      ...respostaSucesso,
+      tokens: [{tipo:"IDENTIFICADOR",lexema:"x",linha:1,coluna:5},{tipo:"IDENTIFICADOR",lexema:"x",linha:1,coluna:8}],
+      sintatico:{sucesso:true,executada:true,erros:[],ast:{tipo:"PROGRAMA",linha:1,coluna:1,linhaFinal:1,colunaFinal:13,atributos:{},filhos:[
+        {tipo:"DECLARACAO_VARIAVEL",linha:1,coluna:1,linhaFinal:1,colunaFinal:6,atributos:{nome:"x",tipoDado:"int"},filhos:[]},
+        {tipo:"ATRIBUICAO",linha:1,coluna:8,linhaFinal:1,colunaFinal:13,atributos:{nome:"x"},filhos:[]}
+      ]}},
+      semantico:{sucesso:true,executada:true,erros:[],tabelaSimbolos:[{id:"s1",nome:"x",tipo:"int",escopo:"global",linha:1,coluna:5,inicializado:false,sombreia:null}],referencias:[
+        {simboloId:"s1",nome:"x",papel:"declaracao",linha:1,coluna:5,comprimento:1,noTipo:"DECLARACAO_VARIAVEL",noLinha:1,noColuna:1},
+        {simboloId:"s1",nome:"x",papel:"escrita",linha:1,coluna:8,comprimento:1,noTipo:"ATRIBUICAO",noLinha:1,noColuna:8}
+      ]}
+    };
+    vi.stubGlobal("fetch",vi.fn().mockResolvedValue({json:async()=>resposta}));
+    const {container}=render(<App/>);
+    const editor=screen.getByLabelText("Editor de código-fonte em C") as HTMLTextAreaElement;
+    fireEvent.change(editor,{target:{value:codigo}});
+    fireEvent.click(screen.getByRole("button",{name:"Analisar código"}));
+    const botao=await screen.findByRole("button",{name:"Selecionar símbolo x s1"});
+    expect(screen.getByRole("heading",{name:"Tabela de símbolos"})).toBeInTheDocument();
+    fireEvent.click(botao);
+    expect(editor.selectionStart).toBe(4);
+    expect(editor.selectionEnd).toBe(5);
+    expect(container.querySelectorAll(".map-token.linked")).toHaveLength(2);
+    expect(container.querySelectorAll(".node-link.linked")).toHaveLength(2);
+    expect(container.querySelectorAll(".token-chip.linked")).toHaveLength(2);
+    fireEvent.change(editor,{target:{value:"int y;"}});
+    expect(screen.queryByRole("heading",{name:"Tabela de símbolos"})).not.toBeInTheDocument();
+  });
+  it("exibe regra semântica e sugestão, sem confundir com erro sintático", async () => {
+    vi.stubGlobal("fetch",vi.fn().mockResolvedValue({json:async()=>({...respostaSucesso,sucesso:false,semantico:{sucesso:false,executada:true,tabelaSimbolos:[],referencias:[],erros:[{tipo:"ERRO_SEMANTICO",regra:"IDENTIFICADOR_NAO_DECLARADO",linha:1,coluna:1,mensagem:"Identificador não declarado.",sugestao:"Declare antes do uso.",comprimento:1}]}})}));
+    render(<App/>);
+    fireEvent.change(screen.getByLabelText("Editor de código-fonte em C"),{target:{value:"x = 1;"}});
+    fireEvent.click(screen.getByRole("button",{name:"Analisar código"}));
+    expect(await screen.findByText("IDENTIFICADOR_NAO_DECLARADO")).toBeInTheDocument();
+    expect(screen.getByText(/Como corrigir: Declare antes do uso/)).toBeInTheDocument();
+    expect(screen.queryByRole("heading",{name:/Erros sintáticos/})).not.toBeInTheDocument();
+  });
+  it("orienta sobre entradas acima do limite, sem chamar API", () => {
+    const f=vi.fn();vi.stubGlobal("fetch",f);
+    render(<App/>);
+    fireEvent.change(screen.getByLabelText("Editor de código-fonte em C"),{target:{value:"x".repeat(4001)}});
+    fireEvent.click(screen.getByRole("button",{name:"Analisar código"}));
+    expect(screen.getByText("Limite de 4000 caracteres por análise.")).toBeInTheDocument();
+    expect(f).not.toHaveBeenCalled();
   });
 });

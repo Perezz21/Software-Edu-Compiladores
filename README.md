@@ -1,12 +1,12 @@
 # Software Educacional para o Ensino de Compiladores
 
-Aplicação web educacional para apoiar estudantes na compreensão das etapas iniciais de compilação. A versão desta etapa implementa análise léxica, análise sintática descendente recursiva e construção de uma Árvore Sintática Abstrata (AST) para um subconjunto didático de C.
+Aplicação web educacional para apoiar estudantes na compreensão das etapas iniciais de compilação. A versão desta etapa implementa análise léxica, análise sintática descendente recursiva, construção de uma Árvore Sintática Abstrata (AST) e análise semântica para um subconjunto didático de C.
 
 ## Objetivo da versão atual
 
-O estudante pode escrever, editar ou carregar um exemplo em C e solicitar a análise. O frontend envia o código ao backend; o scanner produz tokens, o parser verifica a estrutura gramatical e, quando a sintaxe é válida, constrói uma AST apresentada hierarquicamente na interface.
+O estudante pode escrever, editar ou carregar um exemplo em C e solicitar a análise. O frontend envia o código ao backend; o scanner produz tokens, o parser verifica a estrutura gramatical e, quando a sintaxe é válida, constrói uma AST apresentada hierarquicamente na interface. A análise semântica percorre essa AST e resolve os identificadores.
 
-A análise semântica e a tabela de símbolos permanecem fora do escopo desta etapa.
+A Etapa 5 acrescenta análise semântica, tabela de símbolos, escopos e vínculos entre código, tokens e AST.
 
 ## Linguagem analisada: C
 
@@ -46,7 +46,17 @@ A AST utiliza nós com tipo, atributos, posições inicial/final e lista de filh
 
 **Tratamento de erros:** o parser só é executado quando não há erros léxicos. Essa decisão evita analisar uma sequência de tokens incompleta ou ambígua. Erros léxicos e sintáticos são retornados separadamente. O parser informa o primeiro erro sintático encontrado e sua linha/coluna; recuperação para múltiplos erros sintáticos ainda não foi implementada.
 
-A AST é exibida na interface como uma árvore expansível, permitindo explorar os nós e seus atributos. A análise semântica não é realizada nesta etapa.
+A AST é exibida na interface como uma árvore expansível, permitindo explorar os nós e seus atributos. A etapa semântica só é executada com AST válida. Consulte a tabela de símbolos e os diagnósticos semânticos.
+
+## Etapa 5 — Análise semântica e laboratório visual
+
+Uma passada manual em TypeScript percorre a AST com uma pilha de escopos. Identificadores usados sem declaração anterior e redeclarações no mesmo escopo geram diagnósticos com posição, regra e sugestão. Sombreamento é permitido; a tabela mantém os símbolos de todos os escopos. O subconjunto possui apenas int; operações relacionais e lógicas também produzem int e condições inteiras são aceitas como em C. Não se implementam funções, outros tipos nem análise de inicialização por fluxo.
+
+**Diferencial proposto:** seleção cruzada por ID de símbolo entre código, tokens, AST e tabela de símbolos, com cores, contornos, rótulos e posições. O estudante pode explorar o exemplo de sombreamento e clicar nas duas declarações de x para distinguir seus usos. Trata-se de uma proposta didática, não de uma alegação de ineditismo ou eficácia comprovada.
+
+- [Escopo, estratégia, contrato, fluxograma e proposta para o artigo](docs/semantica.md)
+- [Plano de testes da Etapa 5](docs/plano-testes-etapa-5.md)
+- [Registro de testes](docs/registro-testes.md)
 
 ## Documentação da Etapa 4
 
@@ -108,7 +118,8 @@ docker compose down
 2. Edite o código livremente no editor.
 3. Clique em Analisar código.
 4. Leia a explicação de token e lexema, a contagem por categoria e a tabela gerada.
-5. Se a análise léxica e sintática for válida, explore a AST hierárquica, expandindo os nós para consultar tipos, atributos e posições.\n6. Caso existam erros, consulte a seção correspondente: erros léxicos e sintáticos são apresentados separadamente, com localização e orientação de correção.
+5. Se a análise léxica e sintática for válida, explore a AST hierárquica, expandindo os nós para consultar tipos, atributos e posições.
+6. Caso existam erros, consulte a seção correspondente: erros léxicos e sintáticos são apresentados separadamente, com localização e orientação de correção.
 
 A numeração de linhas e a coloração do editor facilitam a leitura, mas a classificação exibida nos resultados é produzida pelo scanner do backend.
 
@@ -140,7 +151,7 @@ Resposta para uma análise bem-sucedida (exemplo para o código \`int x;\`):
 ~~~json
 {
   "sucesso": true,
-  "message": "Análises léxica e sintática concluídas. Consulte os tokens e a AST.",
+  "message": "Análises léxica, sintática e semântica concluídas. Explore os resultados.",
   "tokens": [
     { "tipo": "PALAVRA_RESERVADA", "lexema": "int", "linha": 1, "coluna": 1 },
     { "tipo": "IDENTIFICADOR", "lexema": "x", "linha": 1, "coluna": 5 },
@@ -165,6 +176,12 @@ Resposta para uma análise bem-sucedida (exemplo para o código \`int x;\`):
       }]
     },
     "erros": []
+  },
+  "semantico": {
+    "sucesso": true, "executada": true,
+    "tabelaSimbolos": [{ "id": "s1", "nome": "x", "tipo": "int", "escopo": "global", "linha": 1, "coluna": 5, "inicializado": false, "sombreia": null }],
+    "referencias": [{ "simboloId": "s1", "nome": "x", "papel": "declaracao", "linha": 1, "coluna": 5, "comprimento": 1, "noTipo": "DECLARACAO_VARIAVEL", "noLinha": 1, "noColuna": 1 }],
+    "erros": []
   }
 }
 ~~~
@@ -188,7 +205,9 @@ Quando existem erros léxicos, o endpoint responde com HTTP 422, sucesso igual a
 }
 ~~~
 
-Para campo ausente, texto inválido ou código vazio, o backend retorna HTTP 400.
+Os campos de compatibilidade das etapas anteriores são preservados. O exemplo léxico acima é abreviado: a resposta completa inclui lexico, sintatico e semantico. O objeto semantico contém executada, sucesso, tabelaSimbolos, referencias e erros. Em erro léxico ou sintático, executada=false e as listas ficam vazias. Em erro semântico, HTTP 422, a AST e os tokens são preservados, a tabela pode ser parcial e erros inclui regra, linha, coluna, mensagem e sugestao. HTTP 200 significa sucesso nas três fases. Detalhes em [docs/semantica.md](docs/semantica.md).
+
+Para campo ausente, texto inválido, código vazio ou acima de 4000 caracteres/600 tokens/48 níveis de aninhamento, o backend retorna HTTP 400, com as três fases nulas.
 
 ## Testes automatizados
 
@@ -205,18 +224,28 @@ Execute os testes em terminais separados:
 
 ~~~bash
 cd backend
-npm install
+npm ci
 npm test
 ~~~
 
 ~~~bash
 cd frontend
-npm install
+npm ci
 npm test
 npm run build
 ~~~
 
 Consulte `docs/plano-testes-etapa-4.md` para os cenários sintáticos e `docs/registro-testes.md` para os resultados registrados. O fluxograma do processamento está em `docs/fluxograma-etapa-4.md`.
+
+## Testes de integração da Etapa 5
+
+Com os serviços Docker ativos, execute na raiz:
+
+~~~bash
+node scripts/verificar-etapa5.mjs
+~~~
+
+O GitHub Actions executa as suítes de scanner, parser, semântica, API e frontend, o build e a verificação TypeScript, além do smoke test Docker. A execução manual no navegador deve ser registrada separadamente. Confira [Actions](https://github.com/Perezz21/Software-Edu-Compiladores/actions).
 
 ## Teste manual da API
 
@@ -241,5 +270,5 @@ curl -X POST http://localhost:3000/api/analisar \
 - O sistema não executa programas em C.
 - Literais reais, strings, caracteres, funções, chamadas, parâmetros, `for`, vetores, ponteiros e pré-processador não fazem parte da gramática atual.
 - O parser reporta o primeiro erro sintático e não realiza recuperação para continuar a análise.
-- Não há análise semântica nem tabela de símbolos; essas funcionalidades pertencem à etapa seguinte.
-- A AST representa a estrutura sintática, mas não comprova que identificadores foram declarados ou que operações são semanticamente válidas.
+- A semântica cobre declaração anterior, redeclaração, escopos e resolução dos tipos do domínio int; não inclui análise de fluxo de inicialização nem funções.
+- A AST isolada representa a sintaxe; a tabela de símbolos e os diagnósticos da Etapa 5 representam a análise semântica. A Etapa 6 poderá ampliar a representação e a experiência didática.

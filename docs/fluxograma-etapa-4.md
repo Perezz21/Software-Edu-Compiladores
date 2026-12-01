@@ -1,3 +1,7 @@
+# Fluxograma histórico — Etapa 4
+
+> Registro da versão com scanner e parser, anterior à Etapa 5. Para o fluxo vigente, incluindo semântica, consulte [semantica.md](semantica.md).
+
 # Fluxograma da análise do código-fonte
 
 O fluxograma representa o comportamento implementado nesta etapa. A versão vetorial para inclusão no artigo está disponível em [`fluxograma-etapa-4.svg`](fluxograma-etapa-4.svg) e é exibida a seguir.

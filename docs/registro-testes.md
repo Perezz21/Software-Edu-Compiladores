@@ -41,7 +41,8 @@ Este arquivo registra as execuções relevantes dos testes automatizados e das v
 | 18/11/2026 | Erro léxico | `int numero = 10 @ 5;` no navegador | Aprovado | Caractere inválido identificado; parser não executado. |
 | 18/11/2026 | Precedência aritmética | `int resultado = 10 + 5 * 2;` no navegador | Aprovado | AST representa multiplicação como subárvore da adição. |
 | 18/11/2026 | Condicional | Exemplo com `if/else` no navegador | Aprovado | Condição, blocos e atribuições representados na AST. |
-| 18/11/2026 | Repetição | Exemplo com `while` no navegador | Aprovado | Condição, bloco e atribuição representados na AST. |\n| 18/11/2026 | Integração Docker da Etapa 4 | `docker compose down` e `docker compose up --build` | Aprovado | Imagens reconstruídas com `npm ci`; backend iniciou e ficou saudável; frontend Vite ficou disponível. Casos válido e inválido foram retestados nos contêineres. |
+| 18/11/2026 | Repetição | Exemplo com `while` no navegador | Aprovado | Condição, bloco e atribuição representados na AST. |
+| 18/11/2026 | Integração Docker da Etapa 4 | `docker compose down` e `docker compose up --build` | Aprovado | Imagens reconstruídas com `npm ci`; backend iniciou e ficou saudável; frontend Vite ficou disponível. Casos válido e inválido foram retestados nos contêineres. |
 
 ### Integração contínua (GitHub Actions)
 
@@ -54,3 +55,9 @@ Este arquivo registra as execuções relevantes dos testes automatizados e das v
 Não há registro de coleta de respostas ou avaliação com participantes nesta versão. Essa atividade deve ser realizada somente se estiver explicitamente exigida no enunciado; não deve ser declarada como concluída sem evidências.
 
 **Nota:** os testes automatizados, a integração manual nos servidores de desenvolvimento e a integração em Docker são verificações distintas. O CI confirmou os testes do backend, a verificação TypeScript, os testes do frontend e o build. A avaliação com participantes não está registrada.
+
+## Etapa 5 — Análise semântica e interface visual
+
+A versão anterior de referência tinha 30 testes aprovados no CI nº 52. A nova suíte acrescenta 9 testes unitários de semântica, 2 testes de endpoint e 3 testes de interface, além de reforçar asserções existentes. Total planejado: 44 testes (33 backend, 11 frontend). O workflow usa npm ci e inclui integração Docker com scripts/verificar-etapa5.mjs. Resultados da nova execução devem ser conferidos no GitHub Actions, sem confundir teste planejado com teste executado.
+
+A avaliação em navegador com participantes permanece uma atividade independente, a registrar após execução. Não há dados de avaliação por pares nesta etapa do repositório.

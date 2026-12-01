@@ -91,6 +91,6 @@ flowchart TD
 
 Os resultados observados devem ser conferidos no GitHub Actions; a execução manual em navegador e a avaliação por pares não são substituídas por testes automatizados. A Etapa 6 poderá ampliar a representação semântica e a experiência didática.
 
-## Ideia futura de minigame (não implementado)
+## Exploração e prática didática
 
-"Caça ao símbolo": o estudante recebe um trecho com blocos aninhados e deve selecionar a declaração correta de cada identificador, incluindo um caso de uso fora do escopo. A correção usa os IDs e referências reais da análise semântica; mostra o caminho da busca do escopo interno ao externo e explica os erros. Fases progressivas, tentativas sem penalização e feedback imediato. O minigame fica reservado para uma etapa posterior.
+A proposta de minigame foi implementada como Caça ao Símbolo, com 48 questões originais e quatro módulos. A AST passou a ser exibida como diagrama interativo de blocos e conexões, com inspeção de atributos e vínculo de declaração. Consulte [experiencia-didatica.md](experiencia-didatica.md) para controles, conteúdo, limitações e testes. Não há avaliação empírica de eficácia realizada nesta atualização.

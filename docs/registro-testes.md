@@ -79,3 +79,7 @@ Commit de implementação: `db457d835cc167e8a3b8c67c7f094876755ecd30`. [GitHub A
 | Integração HTTP | node scripts/verificar-etapa5.mjs | S01, S02, S04, S05, S10, S11, S12 aprovados; página frontend servida |
 
 Total: 44/44 testes automatizados de Vitest aprovados, além do smoke test HTTP/Docker. Os testes de interface utilizam respostas simuladas; a integração Docker usa a API real e verifica a disponibilidade da página. A inspeção visual em navegador real, a avaliação por pares e a hospedagem pública não foram executadas nesta validação. Nenhuma falha foi registrada nessa execução.
+
+## Ampliação da experiência didática — AST e minigame
+
+Acrescentados 5 testes do explorador da AST, 4 testes do minigame/banco e 1 teste de navegação no App. A suíte prevista passa a 54 testes (33 backend e 21 frontend). O workflow inclui regressão, build e integração Docker; consultar o resultado da execução associada ao commit antes de declarar aprovação. A inspeção visual manual e a avaliação com participantes continuam separadas.

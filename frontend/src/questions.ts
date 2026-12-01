@@ -1,0 +1,64 @@
+export type Level = "lexica" | "sintatica" | "semantica" | "integracao";
+export type Question = { id: string; level: Level; prompt: string; code?: string; options: readonly string[]; correct: number; explanation: string };
+export const levels: { id: Level; title: string; subtitle: string }[] = [
+  {id:"lexica",title:"01 · Decifrador de tokens",subtitle:"Scanner, lexemas e posições"},
+  {id:"sintatica",title:"02 · Arquiteto da AST",subtitle:"Gramática, árvores e precedência"},
+  {id:"semantica",title:"03 · Caçador de símbolos",subtitle:"Declarações, escopos e vínculos"},
+  {id:"integracao",title:"04 · Detetive do compilador",subtitle:"Integração das fases e diagnósticos"}
+];
+function q(id:string,level:Level,prompt:string,options:readonly string[],correct:number,explanation:string,code?:string):Question {
+  return {id,level,prompt,options,correct,explanation,code};
+}
+export const questions: Question[] = [
+  q("L01","lexica","Qual lexema é uma palavra reservada?",["valor","int","10","="],1,"int é uma palavra reservada. valor é um identificador, 10 um literal e = um operador.","int valor = 10;"),
+  q("L02","lexica","Quantos tokens o scanner reconhece neste trecho?",["3","4","6","5"],3,"São cinco: int, x, =, 2 e ;. Espaços não geram tokens.","int x = 2;"),
+  q("L03","lexica","Qual nome é um identificador válido neste subconjunto?",["_total2","2total","while","total@x"],0,"Um identificador pode começar com letra ou sublinhado e continuar com dígitos; palavras reservadas não são identificadores."),
+  q("L04","lexica","Como o scanner classifica >=?",["Dois delimitadores","Dois identificadores","Um operador composto","Um literal"],2,"O scanner reconhece >= como um operador composto, não como dois tokens separados.","if (x >= 1) return;"),
+  q("L05","lexica","Qual categoria é atribuída ao lexema 42?",["Identificador","Literal inteiro","Palavra reservada","Operador"],1,"42 é uma sequência de dígitos e recebe a categoria LITERAL_INTEIRO.","int n = 42;"),
+  q("L06","lexica","O que acontece com o comentário de linha?",["Vira uma variável","Vira uma palavra reservada","Gera um delimitador","É ignorado pelo scanner"],3,"Comentários de linha e de bloco não produzem tokens.","// comentário\nint x;"),
+  q("L07","lexica","Qual trecho gera erro léxico por caractere não reconhecido?",["int @x;","int x;","int x = 1;","int _x;"],0,"O caractere @ não pertence ao subconjunto léxico reconhecido."),
+  q("L08","lexica","Qual é a coluna inicial do identificador x?",["1","3","5","6"],2,"int ocupa as colunas 1 a 3; há um espaço na coluna 4 e x começa na coluna 5.","int x;"),
+  q("L09","lexica","O que diferencia token de lexema?",["Lexema é a posição e token é a linha","Token é a categoria; lexema é o texto reconhecido","Token é sempre uma variável","Lexema é sempre um número"],1,"IDENTIFICADOR é uma categoria; contador, por exemplo, é um lexema dessa categoria."),
+  q("L10","lexica","Qual destes comentários de bloco está completo?",["/* texto","/ texto */","/* texto *","/* texto */"],3,"Um comentário de bloco precisa começar com /* e terminar com */."),
+  q("L11","lexica","O que ocorre com os espaços entre int e x?",["São ignorados na lista de tokens","Cada espaço vira um token","São transformados em ponto e vírgula","Impedem a declaração"],0,"Espaços em branco separam lexemas e não aparecem como tokens.","int    x;"),
+  q("L12","lexica","O lexema ; pertence a qual categoria?",["Operador","Literal inteiro","Delimitador","Identificador"],2,"O ponto e vírgula é um delimitador usado para encerrar certas construções.","int x;"),
+
+  q("A01","sintatica","Qual é o nó raiz da AST de um programa válido?",["ADICAO","IDENTIFICADOR","PROGRAMA","BLOCO"],2,"PROGRAMA reúne todas as declarações e comandos na ordem da fonte.","int x = 2;"),
+  q("A02","sintatica","Qual operação é representada no topo da expressão inicializadora?",["Adição","Multiplicação","Subtração","Divisão"],0,"A adição fica acima da multiplicação: a subárvore de 5 * 2 é um dos filhos da soma.","int x = 10 + 5 * 2;"),
+  q("A03","sintatica","Qual operação fica no topo da expressão inicializadora agora?",["Adição","Comparação","Negação","Multiplicação"],3,"Parênteses agrupam a adição, de modo que a raiz da expressão é a multiplicação.","int x = (10 + 5) * 2;"),
+  q("A04","sintatica","Qual elemento falta para finalizar a declaração?",["Uma chave","Um ponto e vírgula","Uma vírgula","Um operador de divisão"],1,"A regra de declaração exige ; ao final.","int x = 10"),
+  q("A05","sintatica","Qual nó representa a inicialização de uma variável inteira?",["ATRIBUICAO apenas","RETORNO","DECLARACAO_VARIAVEL","COMPARACAO"],2,"A declaração tem atributos tipoDado e nome e um filho para o inicializador, quando presente.","int x = 1;"),
+  q("A06","sintatica","Qual é a associatividade da subtração neste parser?",["Da esquerda para a direita","Da direita para a esquerda","Depende do nome da variável","Não há associatividade"],0,"A expressão é agrupada como (20 - 5) - 3.","int x = 20 - 5 - 3;"),
+  q("A07","sintatica","O primeiro filho de um nó CONDICIONAL representa o quê?",["O else","A variável declarada","O ponto e vírgula","A condição"],3,"O primeiro filho é a condição; os próximos são os comandos dos ramos.","int x; if (x > 0) { return; }"),
+  q("A08","sintatica","Qual nó agrupa as instruções delimitadas por chaves?",["PROGRAMA apenas","BLOCO","LITERAL_INTEIRO","DIVISAO"],1,"BLOCO reúne comandos e declarações entre { e }.","{ int x; x = 1; }"),
+  q("A09","sintatica","Qual parte está ausente na condição de if?",["Um sinal de adição","Uma palavra int","O parêntese de fechamento","Uma vírgula"],2,"A gramática exige ) antes do comando que compõe o corpo do if.","if (x > 0 { return; }"),
+  q("A10","sintatica","O nó NEGACAO_ARITMETICA tem quantos operandos?",["Um","Dois","Três","Nenhum"],0,"O sinal negativo unário opera sobre uma única expressão.","int x = -3;"),
+  q("A11","sintatica","Qual nó representa o comando while?",["CONDICIONAL","ATRIBUICAO","NEGACAO_LOGICA","REPETICAO_WHILE"],3,"REPETICAO_WHILE contém a condição e o corpo da repetição.","int x = 2; while (x) x = x - 1;"),
+  q("A12","sintatica","O parser deve gerar uma AST válida para este trecho?",["Não, falta inicializador","Sim, declaração sem inicializador é permitida","Não, falta condição","Não, toda declaração precisa de bloco"],1,"A inicialização é opcional na gramática do subconjunto.","int x;"),
+
+  q("S01","semantica","Qual declaração é associada ao x da quarta linha?",["A declaração global da linha 1","A declaração interna da linha 3","Nenhuma declaração","As duas simultaneamente"],1,"A busca começa no escopo mais interno. O x da linha 3 sombreia o global.","int x = 10;\n{\n int x = 20;\n x = x + 1;\n}"),
+  q("S02","semantica","Qual regra é violada pelo uso de total?",["REDECLARACAO","Precedência","IDENTIFICADOR_NAO_DECLARADO","Nenhuma regra"],2,"total é destino de uma atribuição, mas não tem declaração acessível anterior.","int x = 10;\ntotal = x + 5;"),
+  q("S03","semantica","Quantos símbolos são mantidos na tabela depois desta redeclaração?",["1","2","3","0"],0,"A segunda declaração no mesmo escopo é rejeitada e a primeira é preservada.","int x; int x = 2;"),
+  q("S04","semantica","Qual símbolo é associado ao x da última linha?",["O x do bloco interno","Os dois símbolos","Nenhum símbolo","O x global"],3,"Ao fechar o bloco, o escopo interno sai da pilha e a busca encontra o x global.","int x = 1;\n{ int x = 2; }\nx = 3;"),
+  q("S05","semantica","Por que a atribuição final é inválida?",["O tipo int não é aceito","O símbolo y só existe dentro do bloco","O bloco não pode conter declarações","O literal 2 é inválido"],1,"A declaração de y pertence ao bloco encerrado; fora dele y não é visível.","{ int y = 1; }\ny = 2;"),
+  q("S06","semantica","Dois blocos irmãos declaram x. O que acontece?",["Ambos são erros léxicos","O primeiro é apagado","São símbolos distintos em escopos distintos","O segundo é redeclaração global"],2,"Cada bloco abre um escopo próprio; nomes iguais em escopos irmãos não são redeclaração.","{ int x; } { int x; }"),
+  q("S07","semantica","Qual campo indica a localização da declaração?",["Linha e coluna","Quantidade de tokens","Resultado da execução","Número de operadores"],0,"A tabela registra a linha e a coluna do identificador declarado."),
+  q("S08","semantica","Qual é a interpretação de zero em uma condição de C?",["É sempre erro sintático","É texto","É identificador não declarado","É falso"],3,"No subconjunto usado, condições inteiras são aceitas: zero é falso, não zero é verdadeiro.","if (0) return;"),
+  q("S09","semantica","O uso de b no inicializador é válido?",["Sim, porque b aparece depois","Não, b ainda não foi declarado","Sim, porque b é inteiro","Não, porque a soma é proibida"],1,"A análise é feita em ordem de fonte. Uma declaração posterior não torna um uso anterior válido.","int a = b + 1; int b = 2;"),
+  q("S10","semantica","O campo inicializado indica o quê neste laboratório?",["Valor calculado em execução","Se a variável foi usada em todos os caminhos","Presença de inicializador válido na declaração","Se a variável é global"],2,"O campo é descritivo da declaração; não é análise de fluxo nem execução.","int x; x = 2;"),
+  q("S11","semantica","Qual tipo uma expressão de comparação produz no subconjunto?",["int","float","string","void"],0,"Em C, o resultado de comparação é inteiro, representando verdadeiro ou falso.","int x = 1 < 2;"),
+  q("S12","semantica","Quantos símbolos distintos existem no trecho?",["Um","Nenhum","Três","Dois"],3,"O x global e o x interno têm IDs distintos; a declaração interna sombreia a externa.","int x; { int x; }"),
+
+  q("I01","integracao","Em que etapa o caractere @ é diagnosticado?",["Sintática","Semântica","Léxica","Execução"],2,"O scanner identifica caracteres fora do conjunto reconhecido; as fases dependentes não são executadas.","int @x = 1;"),
+  q("I02","integracao","Qual etapa detecta o ponto e vírgula ausente?",["Sintática","Léxica","Semântica","Geração de código"],0,"Todos os tokens são reconhecíveis, mas a estrutura não atende à gramática.","int x = 1"),
+  q("I03","integracao","Qual etapa detecta uma atribuição a x sem declaração anterior?",["Léxica","Sintática","Execução","Semântica"],3,"A atribuição tem estrutura sintática válida, mas x não foi declarado.","x = 1;"),
+  q("I04","integracao","O que acontece com a AST quando só existe erro semântico?",["É descartada sempre","É preservada","Vira uma lista de tokens","É executada"],1,"A sintaxe foi reconhecida; a árvore permanece disponível para investigar o erro.","int x; y = x;"),
+  q("I05","integracao","Qual sequência corresponde ao fluxo do laboratório?",["Semântica → scanner → parser","Parser → semântica → scanner","Scanner → parser → semântica","Execução → scanner → parser"],2,"O scanner gera tokens, o parser gera a AST e a semântica percorre essa árvore."),
+  q("I06","integracao","O que a interface permite relacionar pelo ID de um símbolo?",["Declaração e usos que resolvem para o mesmo símbolo","Todos os nomes iguais sem considerar escopo","Todos os literais com o mesmo valor","Apenas palavras reservadas"],0,"O ID vem da resolução semântica, então nomes homônimos em escopos distintos permanecem separados."),
+  q("I07","integracao","Qual resultado HTTP indica sucesso nas três fases da API?",["400","404","422","200"],3,"HTTP 200 indica que as análises léxica, sintática e semântica tiveram sucesso."),
+  q("I08","integracao","Qual resultado HTTP o endpoint usa para erro semântico?",["200","422","201","404"],1,"O endpoint retorna 422 quando o código é recebido, mas uma fase de análise detecta erro.","int x; x = y;"),
+  q("I09","integracao","Com erro sintático, qual resultado semântico é esperado?",["Tabela completa e sucesso","Execução do programa","Não executado, pois não existe AST válida","Correção automática do código"],2,"A semântica depende de uma AST válida, por isso é bloqueada após erro sintático.","int x = ;"),
+  q("I10","integracao","Que ação ajuda a localizar a origem de um diagnóstico?",["Selecionar o diagnóstico e observar a posição no código","Ignorar a linha e coluna","Executar o código automaticamente","Apagar a tabela de símbolos"],0,"O diagnóstico informa a posição, regra violada e, para erros semânticos, uma sugestão."),
+  q("I11","integracao","O laboratório calcula o resultado numérico da expressão abaixo?",["Sim, sempre imprime 20","Sim, imprime 30","Sim, imprime a saída do programa","Não, realiza análise estática e representa a estrutura"],3,"O foco é a estrutura e a validade do trecho, não a execução ou avaliação de valores.","int x = 10 + 5 * 2;"),
+  q("I12","integracao","Qual informação deve orientar a correção do erro semântico?",["A cor isolada do painel","Regra violada, localização e explicação","Somente o número de tokens","A velocidade da animação"],1,"A interface distingue as fases por texto e cor; diagnósticos explicam a regra e onde ela foi violada.")
+];

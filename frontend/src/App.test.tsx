@@ -167,3 +167,17 @@ describe("visualização semântica", () => {
     expect(f).not.toHaveBeenCalled();
   });
 });
+
+describe("navegação para o minigame",()=>{
+  it("abre exemplo no laboratório e mantém a sessão de desafios",()=>{
+    render(<App/>);
+    fireEvent.click(screen.getByRole("button",{name:"Caça ao Símbolo · Desafios"}));
+    fireEvent.click(screen.getByRole("button",{name:"Jogar todos os 48"}));
+    fireEvent.click(screen.getByRole("button",{name:/^B int$/}));
+    fireEvent.click(screen.getByRole("button",{name:"Experimentar no laboratório ↗"}));
+    expect(screen.getByLabelText("Editor de código-fonte em C")).toHaveValue("int valor = 10;");
+    fireEvent.click(screen.getByRole("button",{name:"Caça ao Símbolo · Desafios"}));
+    expect(screen.getByText("Resposta correta!")).toBeVisible();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow","1");
+  });
+});

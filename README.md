@@ -46,7 +46,7 @@ A AST utiliza nós com tipo, atributos, posições inicial/final e lista de filh
 
 **Tratamento de erros:** o parser só é executado quando não há erros léxicos. Essa decisão evita analisar uma sequência de tokens incompleta ou ambígua. Erros léxicos e sintáticos são retornados separadamente. O parser informa o primeiro erro sintático encontrado e sua linha/coluna; recuperação para múltiplos erros sintáticos ainda não foi implementada.
 
-A AST é exibida na interface como uma árvore expansível, permitindo explorar os nós e seus atributos. A etapa semântica só é executada com AST válida. Consulte a tabela de símbolos e os diagnósticos semânticos.
+A AST é exibida na interface como um diagrama de blocos expansível, permitindo explorar os nós e seus atributos. A etapa semântica só é executada com AST válida. Consulte a tabela de símbolos e os diagnósticos semânticos.
 
 ## Etapa 5 — Análise semântica e laboratório visual
 
@@ -57,6 +57,14 @@ Uma passada manual em TypeScript percorre a AST com uma pilha de escopos. Identi
 - [Escopo, estratégia, contrato, fluxograma e proposta para o artigo](docs/semantica.md)
 - [Plano de testes da Etapa 5](docs/plano-testes-etapa-5.md)
 - [Registro de testes](docs/registro-testes.md)
+
+## Exploração visual e minigame
+
+A AST é desenhada em blocos conectados por linhas, com categorias visuais para estrutura, comandos, operações e valores. A árvore permite zoom de 15% a 200%, ajuste ao espaço visível, arraste/rolagem, ampliação da área de trabalho, expansão e recolhimento de ramos. Cada bloco abre um painel com função didática, atributos, posição, filhos e vínculo semântico quando existente, preservando a seleção cruzada com o código e os símbolos.
+
+No menu **Caça ao Símbolo · Desafios**, há 48 perguntas de escolha única, quatro módulos de 12: léxica, sintática, semântica e integração. O aluno pode jogar um módulo ou todos, recebe explicação imediata, vê o progresso, revisa as respostas ao final e pode enviar exemplos ao laboratório sem perder a sessão. Não é necessário login; a pontuação fica apenas na memória da página. As questões são originais, alinhadas ao subconjunto suportado, e não medem aprendizagem de forma validada.
+
+- [Guia da AST interativa e do minigame](docs/experiencia-didatica.md)
 
 ## Documentação da Etapa 4
 

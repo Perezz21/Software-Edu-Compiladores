@@ -1,16 +1,18 @@
 import { FormEvent, ReactNode, useRef, useState } from "react";
+import AstGraph from "./AstGraph";
+import MiniGame from "./MiniGame";
 
 type Pos = { linha: number; coluna: number };
 type Token = Pos & { tipo: string; lexema: string };
 type Erro = Pos & { tipo: string; lexema?: string; mensagem: string; regra?: string; sugestao?: string; comprimento?: number; noTipo?: string; noLinha?: number; noColuna?: number };
-type NoAST = Pos & { tipo: string; linhaFinal: number; colunaFinal: number; atributos: Record<string, string | number | boolean | null>; filhos: NoAST[] };
-type Simbolo = Pos & { id: string; nome: string; tipo: string; escopo: string; inicializado: boolean; sombreia: string | null };
-type Ref = Pos & { simboloId: string | null; nome: string; papel: "declaracao" | "leitura" | "escrita"; comprimento: number; noTipo: string; noLinha: number; noColuna: number };
+export type NoAST = Pos & { tipo: string; linhaFinal: number; colunaFinal: number; atributos: Record<string, string | number | boolean | null>; filhos: NoAST[] };
+export type Simbolo = Pos & { id: string; nome: string; tipo: string; escopo: string; inicializado: boolean; sombreia: string | null };
+export type Ref = Pos & { simboloId: string | null; nome: string; papel: "declaracao" | "leitura" | "escrita"; comprimento: number; noTipo: string; noLinha: number; noColuna: number };
 type Semantico = { sucesso: boolean; executada: boolean; tabelaSimbolos: Simbolo[]; referencias: Ref[]; erros: Erro[] };
 type ApiResponse = { sucesso: boolean; message: string; tokens: Token[]; erros: Erro[];
   sintatico: { sucesso: boolean; executada: boolean; ast: NoAST | null; erros: Erro[] } | null;
   semantico?: Semantico | null };
-type Selecao = { inicio: number; fim: number; simboloId?: string | null; titulo: string; noTipo?: string; noLinha?: number; noColuna?: number };
+export type Selecao = { inicio: number; fim: number; simboloId?: string | null; titulo: string; noTipo?: string; noLinha?: number; noColuna?: number; noLinhaFinal?: number; noColunaFinal?: number };
 const apiUrl = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 const LIMITE = 4000;
 const exemplos = [
@@ -34,19 +36,8 @@ function offset(code: string, p: Pos) {
 function tom(id?: string | null) { return id ? "tone-" + ((Number(id.slice(1))-1)%5+5)%5 : "tone-unresolved"; }
 function classeToken(tipo:string) { return tipo === "IDENTIFICADOR" ? "t-id" : tipo === "PALAVRA_RESERVADA" ? "t-key" : tipo === "LITERAL_INTEIRO" ? "t-num" : tipo === "OPERADOR" ? "t-op" : "t-del"; }
 const papel = { declaracao:"declaração", leitura:"leitura", escrita:"escrita" };
-function TreeNode({node,refs,selection,onSelect}: {node:NoAST; refs:Ref[]; selection:Selecao|null; onSelect:(node:NoAST,ref?:Ref)=>void}) {
-  const ref = refs.find(r=>r.noTipo===node.tipo && r.noLinha===node.linha && r.noColuna===node.coluna);
-  const linked = Boolean(selection && ((ref?.simboloId && ref.simboloId===selection.simboloId) ||
-    (selection.noTipo===node.tipo && selection.noLinha===node.linha && selection.noColuna===node.coluna)));
-  const attrs = Object.entries(node.atributos).map(([k,v])=>k+": "+String(v)).join(" · ");
-  return <li className="ast-node"><details open><summary><span className="node-caption">{nomeTipo(node.tipo)}</span></summary>
-    <button type="button" className={"node-link "+(ref?tom(ref.simboloId):"")+(linked?" linked":"")} onClick={()=>onSelect(node,ref)} aria-pressed={linked}>
-      <span>{attrs || "Ver trecho no código"}</span><small>L{node.linha}:C{node.coluna}{ref?.simboloId ? " · "+ref.simboloId : ""}</small>
-    </button>
-    {node.filhos.length>0&&<ul>{node.filhos.map((n,i)=><TreeNode key={i} node={n} refs={refs} selection={selection} onSelect={onSelect}/>)}</ul>}
-  </details></li>;
-}
 export default function App() {
+  const [view,setView] = useState<"lab"|"game">("lab");
   const [code,setCode] = useState("");
   const [example,setExample] = useState("");
   const [analysis,setAnalysis] = useState<ApiResponse|null>(null);
@@ -67,11 +58,11 @@ export default function App() {
     setExample(id); setCode(e.code); invalidate(); setScrollTop(0);
     if(editor.current) editor.current.scrollTop=0;
   }
-  function choose(p:Pos,len:number,title:string,ref?:Ref, node?:{tipo:string;linha:number;coluna:number},end?:Pos) {
+  function choose(p:Pos,len:number,title:string,ref?:Ref, node?:{tipo:string;linha:number;coluna:number},end?:Pos,focusEditor=true) {
     const inicio=offset(code,p);
     const fim=Math.min(code.length, end?offset(code,end)+1:inicio+Math.max(1,len));
-    setSelection({inicio,fim,simboloId:ref?.simboloId,titulo:title,noTipo:node?.tipo??ref?.noTipo,noLinha:node?.linha??ref?.noLinha,noColuna:node?.coluna??ref?.noColuna});
-    editor.current?.focus();
+    setSelection({inicio,fim,simboloId:ref?.simboloId,titulo:title,noTipo:node?.tipo??ref?.noTipo,noLinha:node?.linha??ref?.noLinha,noColuna:node?.coluna??ref?.noColuna,noLinhaFinal:end?.linha,noColunaFinal:end?.coluna});
+    if(focusEditor)editor.current?.focus({preventScroll:true});
     editor.current?.setSelectionRange(inicio,fim);
   }
   function isLinked(p:Pos,len:number,ref?:Ref) {
@@ -85,8 +76,8 @@ export default function App() {
     choose(t,t.lexema.length,r ? r.nome+" · "+papel[r.papel] : t.lexema,r);
   }
   function nodeChoose(n:NoAST,r?:Ref) {
-    if(r) choose(r,r.comprimento,r.nome+" · "+papel[r.papel],r,n);
-    else choose(n,1,nomeTipo(n.tipo),undefined,n,{linha:n.linhaFinal,coluna:n.colunaFinal});
+    if(r) choose(r,r.comprimento,r.nome+" · "+papel[r.papel],r,n,undefined,false);
+    else choose(n,1,nomeTipo(n.tipo),undefined,n,{linha:n.linhaFinal,coluna:n.colunaFinal},false);
   }
   function symbolChoose(s:Simbolo) { choose(s,s.nome.length,s.nome+" · "+s.escopo,refMap.get(chave(s))); }
   async function submit(event:FormEvent<HTMLFormElement>) {
@@ -126,6 +117,8 @@ export default function App() {
   const contagem=Object.entries((analysis?.tokens??[]).reduce<Record<string,number>>((a,t)=>(a[t.tipo]=(a[t.tipo]??0)+1,a),{}));
   return <main className="workspace">
     <header className="site-header"><div className="brand"><span className="brand-mark" aria-hidden="true">&lt;/&gt;</span><div><p className="eyebrow">COMPILER LAB / AMBIENTE DIDÁTICO</p><h1>Laboratório de Compiladores</h1></div></div><span className="version">C · ETAPA 05</span></header>
+    <nav className="lab-nav" aria-label="Modo de estudo"><button type="button" aria-pressed={view==="lab"} onClick={()=>setView("lab")}>Laboratório</button><button type="button" aria-pressed={view==="game"} disabled={busy} onClick={()=>setView("game")}>Caça ao Símbolo · Desafios</button></nav>
+    <div hidden={view!=="lab"} className="lab-content">
     <section className="hero"><div><p className="eyebrow">EXPLORE O CAMINHO DO CÓDIGO</p><h2>De palavras a significado.</h2><p>Escreva um trecho de C e descubra como cada etapa interpreta o programa. Selecione um identificador para conectar código, tokens, AST e tabela de símbolos.</p></div><div className="hero-art" aria-hidden="true"><span>int</span><i>→</i><span>AST</span><i>→</i><span>Σ</span></div></section>
     <section className="pipeline" aria-label="Etapas do compilador">{stages.map(s=><article key={s.number} className={"stage "+s.cls}><span className="stage-number">{s.number}</span><div><h3>{s.title}</h3><p>{s.desc}</p><span className="stage-state">{s.state}</span></div></article>)}</section>
     <div className="workspace-grid">
@@ -150,10 +143,10 @@ export default function App() {
           {analysis.semantico?.executada&&<section className="result-section symbols-section"><div className="section-title"><span className="section-badge sem">Σ</span><div><h3>Tabela de símbolos</h3><p>Selecione um símbolo para localizar declaração e usos. {analysis.semantico.sucesso?"":"Tabela parcial."}</p></div></div>
             {symbols.length===0?<p className="stage-message">Nenhuma declaração registrada.</p>:scopes.map(scope=><div key={scope} className="scope"><h4>{scope}</h4><div className="table-wrapper"><table><thead><tr><th>Nome / vínculo</th><th>Tipo</th><th>Posição</th><th>Inicializador</th></tr></thead><tbody>{symbols.filter(s=>s.escopo===scope).map(s=><tr key={s.id}><td><button type="button" aria-label={"Selecionar símbolo "+s.nome+" "+s.id} aria-pressed={selection?.simboloId===s.id} className={"symbol-chip "+tom(s.id)+(selection?.simboloId===s.id?" linked":"")} onClick={()=>symbolChoose(s)}>{s.nome} <small>{s.id}</small></button>{s.sombreia&&<small className="shadow-note">sombreia {s.sombreia}</small>}</td><td>{s.tipo}</td><td>L{s.linha}:C{s.coluna}</td><td>{s.inicializado?"Sim":"Não"}</td></tr>)}</tbody></table></div></div>)}
           </section>}
-          {analysis.sintatico?.ast&&<section className="result-section ast-section"><div className="section-title"><span className="section-badge syn">↳</span><div><h3>Árvore sintática abstrata (AST)</h3><p>Expanda ou recolha os nós; selecione seus atributos para relacionar ao código.</p></div></div><div className="ast-tree"><ul><TreeNode node={analysis.sintatico.ast} refs={refs} selection={selection} onSelect={nodeChoose}/></ul></div></section>}
+          {analysis.sintatico?.ast&&<section className="result-section ast-section"><div className="section-title"><span className="section-badge syn">↳</span><div><h3>Árvore sintática abstrata (AST)</h3><p>Explore os blocos conectados, amplie a árvore e selecione nós para relacionar ao código.</p></div></div><AstGraph root={analysis.sintatico.ast} refs={refs} symbols={symbols} selection={selection} onSelect={nodeChoose}/></section>}
           {analysis.tokens.length>0&&<section className="result-section tokens-section"><div className="section-title"><span className="section-badge lex">T</span><div><h3>Tokens identificados</h3><p>Token é a categoria; lexema é o trecho reconhecido.</p></div></div><div className="token-counts">{contagem.map(([t,n])=><span key={t}>{n} × {nomeTipo(t)}</span>)}</div><div className="table-wrapper"><table><thead><tr><th>Tipo</th><th>Lexema</th><th>Linha</th><th>Coluna</th></tr></thead><tbody>{analysis.tokens.map((t,i)=>{const r=refMap.get(chave(t));return <tr key={i}><td>{nomeTipo(t.tipo)}</td><td><button type="button" className={"token-chip "+classeToken(t.tipo)+" "+(r?tom(r.simboloId):"")+(isLinked(t,t.lexema.length,r)?" linked":"")} onClick={()=>tokenChoose(t)}>{t.lexema}{r?.simboloId&&<small>{r.simboloId}</small>}</button></td><td>{t.linha}</td><td>{t.coluna}</td></tr>})}</tbody></table></div></section>}
         </div>}
       </section>
-    </div><footer>COMPILER LAB · Subconjunto didático de C · Análise estática, sem execução de programas</footer>
+    </div></div><div hidden={view!=="game"}><MiniGame onPractice={snippet=>{setCode(snippet);setExample("");invalidate();setView("lab");}} /></div><footer>COMPILER LAB · Subconjunto didático de C · Análise estática, sem execução de programas</footer>
   </main>;
 }
